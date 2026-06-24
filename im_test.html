@@ -1,0 +1,297 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imposter Game</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1a2e; color: #eee; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .container { max-width: 420px; width: 90%; text-align: center; padding: 2rem; }
+        h1 { font-size: 2.2rem; margin-bottom: 0.5rem; color: #e94560; }
+        h2 { font-size: 1.4rem; margin-bottom: 1.5rem; color: #aaa; font-weight: 400; }
+        .subtitle { color: #888; margin-bottom: 2rem; font-size: 0.95rem; }
+        label { display: block; text-align: left; margin-bottom: 0.4rem; color: #ccc; font-size: 0.9rem; }
+        select, input[type="number"] { width: 100%; padding: 0.8rem 1rem; border: 2px solid #333; border-radius: 8px; background: #16213e; color: #eee; font-size: 1rem; margin-bottom: 1.2rem; appearance: none; -webkit-appearance: none; }
+        select:focus, input:focus { outline: none; border-color: #e94560; }
+        .btn { display: inline-block; padding: 1rem 2.5rem; border: none; border-radius: 10px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: transform 0.1s, background 0.2s; width: 100%; margin-bottom: 0.8rem; }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: #e94560; color: #fff; }
+        .btn-primary:hover { background: #d63851; }
+        .btn-secondary { background: #0f3460; color: #eee; }
+        .btn-secondary:hover { background: #154785; }
+        .btn-reveal { background: #533483; color: #fff; }
+        .btn-reveal:hover { background: #6b44a0; }
+        .screen { display: none; }
+        .screen.active { display: block; }
+        .word-display { font-size: 1.8rem; font-weight: 700; padding: 2rem 1rem; margin: 1.5rem 0; border-radius: 12px; background: #16213e; border: 2px solid #333; }
+        .word-display.imposter { background: #3d0000; border-color: #e94560; color: #e94560; }
+        .word-display.normal { background: #002a1e; border-color: #00d09c; color: #00d09c; }
+        .player-indicator { font-size: 1.1rem; color: #888; margin-bottom: 0.5rem; }
+        .category-badge { display: inline-block; background: #0f3460; padding: 0.3rem 1rem; border-radius: 20px; font-size: 0.85rem; color: #7ec8e3; margin-bottom: 1rem; }
+        .reveal-info { margin: 1.5rem 0; padding: 1.5rem; background: #16213e; border-radius: 12px; border: 2px solid #333; }
+        .reveal-info p { margin-bottom: 0.8rem; font-size: 1.1rem; }
+        .reveal-info .imposter-name { color: #e94560; font-weight: 700; font-size: 1.4rem; }
+        .reveal-info .secret-word { color: #00d09c; font-weight: 700; font-size: 1.4rem; }
+        .hidden-tap { color: #666; font-size: 0.9rem; margin-top: 1rem; }
+        .player-names-section { margin-bottom: 1.2rem; }
+        .player-name-input { width: 100%; padding: 0.7rem 1rem; border: 2px solid #333; border-radius: 8px; background: #16213e; color: #eee; font-size: 1rem; margin-bottom: 0.6rem; }
+        .player-name-input:focus { outline: none; border-color: #e94560; }
+        .instructions { text-align: left; background: #16213e; padding: 1.2rem; border-radius: 10px; margin: 1.5rem 0; font-size: 0.9rem; line-height: 1.6; color: #bbb; }
+        .instructions li { margin-bottom: 0.5rem; margin-left: 1.2rem; }
+        .teammate-info { margin-top: 1rem; padding: 0.8rem; background: #2d1b4e; border-radius: 8px; border: 1px solid #e94560; color: #e94560; font-size: 0.95rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="screen active" id="screen-setup">
+            <h1>Imposter</h1>
+            <p class="subtitle">A social deduction party game</p>
+            <label for="category-select">Category</label>
+            <select id="category-select"></select>
+            <label for="player-count">Number of Players (3-10)</label>
+            <input type="number" id="player-count" min="3" max="10" value="4">
+            <label for="imposter-count">Number of Imposters</label>
+            <input type="number" id="imposter-count" min="1" max="3" value="1">
+            <button class="btn btn-primary" onclick="goToNames()">Next</button>
+            <ol class="instructions">
+                <li>Choose a category, player count, and number of imposters</li>
+                <li>Enter player names</li>
+                <li>Pass the phone - each player privately sees their word (or finds out they are an Imposter)</li>
+                <li>Go around the circle twice giving clues about the word without revealing it</li>
+                <li>Vote on who the Imposter(s) are, then tap Reveal</li>
+            </ol>
+        </div>
+
+        <div class="screen" id="screen-names">
+            <h2>Enter Player Names</h2>
+            <div id="names-container" class="player-names-section"></div>
+            <button class="btn btn-primary" onclick="startGame()">Start Game</button>
+            <button class="btn btn-secondary" onclick="showScreen('screen-setup')">Back</button>
+        </div>
+
+        <div class="screen" id="screen-pass">
+            <h2>Pass the phone to:</h2>
+            <p class="word-display normal" id="pass-player-name"></p>
+            <p class="hidden-tap">They should tap the button below when ready (no peeking)</p>
+            <button class="btn btn-primary" onclick="showWord()">Tap to See Your Role</button>
+        </div>
+
+        <div class="screen" id="screen-word">
+            <p class="player-indicator" id="word-player-label"></p>
+            <span class="category-badge" id="word-category-badge"></span>
+            <div id="word-display" class="word-display"></div>
+            <div id="teammate-display" class="teammate-info" style="display:none;"></div>
+            <button class="btn btn-secondary" onclick="nextPlayer()">Got it - pass the phone</button>
+        </div>
+
+        <div class="screen" id="screen-clues">
+            <h1>Clue Time</h1>
+            <span class="category-badge" id="clue-category-badge"></span>
+            <div class="reveal-info">
+                <p>Go around <strong>twice</strong> in this order:</p>
+                <ol id="clue-order-list" style="text-align: left; margin-top: 0.8rem; color: #ccc; font-size: 1rem; line-height: 1.8;"></ol>
+            </div>
+            <p class="hidden-tap">When both rounds are done, vote verbally then tap below.</p>
+            <button class="btn btn-reveal" onclick="showScreen('screen-vote')">Done - Time to Vote</button>
+        </div>
+
+        <div class="screen" id="screen-vote">
+            <h1>Vote</h1>
+            <div class="reveal-info">
+                <p>Discuss and vote out loud - who do you think the Imposter(s) are?</p>
+            </div>
+            <button class="btn btn-reveal" onclick="showReveal()">Reveal the Imposters</button>
+        </div>
+
+        <div class="screen" id="screen-reveal">
+            <h1>Reveal</h1>
+            <div class="reveal-info">
+                <p>The Imposter(s):</p>
+                <p class="imposter-name" id="reveal-imposter"></p>
+                <br>
+                <p>The secret word was:</p>
+                <p class="secret-word" id="reveal-word"></p>
+            </div>
+            <button class="btn btn-primary" onclick="playAgain()">Play Again</button>
+            <button class="btn btn-secondary" onclick="showScreen('screen-setup')">New Setup</button>
+        </div>
+    </div>
+
+    <script>
+        const categories = {
+            "Athletes": [
+                "Michael Jordan", "LeBron James", "Tom Brady", "Jerry Rice",
+                "Barry Bonds", "Joe Montana", "Tim Duncan", "Shaquille O'Neal",
+                "Kobe Bryant", "Peyton Manning", "Hakeem Olajuwon", "Reggie White",
+                "Stephen Curry", "Kevin Durant", "Albert Pujols", "Aaron Rodgers",
+                "Roger Clemens", "Greg Maddux", "Pedro Martinez", "Mike Trout",
+                "Ken Griffey Jr.", "Deion Sanders", "Barry Sanders", "Patrick Mahomes",
+                "Randy Moss", "Bruce Smith", "Derek Jeter", "Nikola Jokic",
+                "Giannis Antetokounmpo", "Karl Malone", "John Stockton",
+                "David Robinson", "Charles Barkley", "Dirk Nowitzki",
+                "Cal Ripken Jr.", "Rickey Henderson", "Randy Johnson",
+                "Mariano Rivera", "Drew Brees", "Brett Favre", "John Elway",
+                "Dan Marino", "Emmitt Smith", "LaDainian Tomlinson",
+                "Marshall Faulk", "Adrian Peterson", "Aaron Donald", "Ray Lewis"
+            ]
+        };
+
+        let gameState = {
+            category: '',
+            word: '',
+            playerCount: 4,
+            imposterCount: 1,
+            playerNames: [],
+            imposterIndices: [],
+            currentPlayerIndex: 0
+        };
+
+        function init() {
+            const select = document.getElementById('category-select');
+            select.innerHTML = '';
+            for (const cat of Object.keys(categories)) {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                select.appendChild(opt);
+            }
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function goToNames() {
+            const count = parseInt(document.getElementById('player-count').value);
+            const impCount = parseInt(document.getElementById('imposter-count').value);
+            if (count < 3 || count > 10) { alert('Please choose between 3 and 10 players.'); return; }
+            if (impCount < 1 || impCount >= count) { alert('Imposter count must be at least 1 and less than player count.'); return; }
+            gameState.playerCount = count;
+            gameState.imposterCount = impCount;
+            const container = document.getElementById('names-container');
+            container.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'player-name-input';
+                input.placeholder = 'Player ' + (i + 1);
+                input.id = 'player-name-' + i;
+                container.appendChild(input);
+            }
+            showScreen('screen-names');
+        }
+
+        function startGame() {
+            const names = [];
+            for (let i = 0; i < gameState.playerCount; i++) {
+                const name = document.getElementById('player-name-' + i).value.trim();
+                names.push(name || ('Player ' + (i + 1)));
+            }
+            gameState.playerNames = names;
+            gameState.category = document.getElementById('category-select').value;
+            const words = categories[gameState.category];
+            gameState.word = words[Math.floor(Math.random() * words.length)];
+
+            var indices = [];
+            for (let i = 0; i < gameState.playerCount; i++) { indices.push(i); }
+            shuffleArray(indices);
+            gameState.imposterIndices = indices.slice(0, gameState.imposterCount);
+
+            gameState.currentPlayerIndex = 0;
+            showPassScreen();
+        }
+
+        function showPassScreen() {
+            document.getElementById('pass-player-name').textContent = gameState.playerNames[gameState.currentPlayerIndex];
+            showScreen('screen-pass');
+        }
+
+        function showWord() {
+            const idx = gameState.currentPlayerIndex;
+            const isImposter = gameState.imposterIndices.indexOf(idx) !== -1;
+            document.getElementById('word-player-label').textContent = gameState.playerNames[idx];
+            document.getElementById('word-category-badge').textContent = 'Category: ' + gameState.category;
+            const display = document.getElementById('word-display');
+            const teammateDisplay = document.getElementById('teammate-display');
+
+            if (isImposter) {
+                display.textContent = 'You are an Imposter!';
+                display.className = 'word-display imposter';
+                if (gameState.imposterCount > 1) {
+                    var teammates = [];
+                    for (var i = 0; i < gameState.imposterIndices.length; i++) {
+                        if (gameState.imposterIndices[i] !== idx) {
+                            teammates.push(gameState.playerNames[gameState.imposterIndices[i]]);
+                        }
+                    }
+                    teammateDisplay.textContent = 'Your partner(s): ' + teammates.join(', ');
+                    teammateDisplay.style.display = '';
+                } else {
+                    teammateDisplay.style.display = 'none';
+                }
+            } else {
+                display.textContent = gameState.word;
+                display.className = 'word-display normal';
+                teammateDisplay.style.display = 'none';
+            }
+            showScreen('screen-word');
+        }
+
+        function nextPlayer() {
+            gameState.currentPlayerIndex++;
+            if (gameState.currentPlayerIndex >= gameState.playerCount) {
+                document.getElementById('clue-category-badge').textContent = 'Category: ' + gameState.category;
+
+                var order = [];
+                for (var i = 0; i < gameState.playerCount; i++) { order.push(gameState.playerNames[i]); }
+                shuffleArray(order);
+
+                var list = document.getElementById('clue-order-list');
+                list.innerHTML = '';
+                for (var j = 0; j < order.length; j++) {
+                    var li = document.createElement('li');
+                    li.textContent = order[j];
+                    list.appendChild(li);
+                }
+
+                showScreen('screen-clues');
+            } else {
+                showPassScreen();
+            }
+        }
+
+        function showReveal() {
+            var imposterNames = [];
+            for (var i = 0; i < gameState.imposterIndices.length; i++) {
+                imposterNames.push(gameState.playerNames[gameState.imposterIndices[i]]);
+            }
+            document.getElementById('reveal-imposter').textContent = imposterNames.join(', ');
+            document.getElementById('reveal-word').textContent = gameState.word;
+            showScreen('screen-reveal');
+        }
+
+        function playAgain() {
+            const words = categories[gameState.category];
+            gameState.word = words[Math.floor(Math.random() * words.length)];
+            var indices = [];
+            for (let i = 0; i < gameState.playerCount; i++) { indices.push(i); }
+            shuffleArray(indices);
+            gameState.imposterIndices = indices.slice(0, gameState.imposterCount);
+            gameState.currentPlayerIndex = 0;
+            showPassScreen();
+        }
+
+        init();
+    </script>
+</body>
+</html>
